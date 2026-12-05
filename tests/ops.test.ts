@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBody } from '../src/model/serialize';
 import * as ops from '../src/model/ops';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
@@ -27,11 +27,11 @@ const BOARD = [
 ].join('\n');
 
 const board = (): Board => parseBoard(BOARD);
-const text = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const text = (b: Board): string => serializeBody(b);
 
 describe('ops: fidelity', () => {
 	it('parses the fixture back to itself', () => {
-		expect(serializeBoard(board())).toBe(BOARD);
+		expect(serializeBody(board())).toBe(BOARD.slice(FM.length + 1));
 	});
 
 	it('leaves the board untouched when an operation is a no-op', () => {
@@ -307,7 +307,7 @@ describe('ops: layout normalization', () => {
 	it('is idempotent — re-applying an edit does not reflow the file', () => {
 		const once = ops.addCard(board(), 0, 'X');
 		const twice = ops.deleteItem(once, { stack: 0, item: 2 });
-		expect(serializeBoard(twice)).toBe(BOARD);
+		expect(serializeBody(twice)).toBe(BOARD.slice(FM.length + 1));
 	});
 
 	it('normalizes a stack that was written without blank lines', () => {

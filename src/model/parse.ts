@@ -167,47 +167,41 @@ export function parseBody(
 	body: string,
 	config: BoardConfig,
 ): { preamble: string; stacks: Stack[]; archive?: RawArchive } {
-	const lines = body.split('\n');
-
-	// The archive heading ends the board: everything after it belongs to the
-	// archive and is kept verbatim, never interpreted here (archive.md §4).
+	const lines: string[] = [];
 	let archive: RawArchive | undefined;
-	let end = lines.length;
-	// Offset of the archive heading in `body`, so the text before it stays exact.
 	let cut = body.length;
-	for (let i = 0, at = 0; i < lines.length; i++) {
-		const h2 = H2_RE.exec(lines[i]!);
+	let firstStack = -1;
+	let firstStackOffset = 0;
+	for (let start = 0; start <= body.length;) {
+		const newline = body.indexOf('\n', start);
+		const end = newline === -1 ? body.length : newline;
+		const line = body.slice(start, end);
+		const h2 = H2_RE.exec(line);
 		const heading = h2 ? stripArchive(h2[1] ?? '') : null;
 		if (heading !== null) {
-			archive = { heading, body: lines.slice(i + 1).join('\n') };
-			end = i;
-			cut = at;
+			archive = { heading, body: body.slice(end + 1) };
+			cut = start;
 			break;
 		}
-		at += lines[i]!.length + 1;
+		if (h2 && firstStack === -1) {
+			firstStack = lines.length;
+			firstStackOffset = start;
+		}
+		lines.push(line);
+		start = end + 1;
 	}
 	const withArchive = archive ? { archive } : {};
-
-	let firstStack = -1;
-	for (let i = 0; i < end; i++) {
-		if (H2_RE.test(lines[i]!)) {
-			firstStack = i;
-			break;
-		}
-	}
 	if (firstStack === -1) {
 		return { preamble: body.slice(0, cut), stacks: [], ...withArchive };
 	}
 
-	let offset = 0;
-	for (let i = 0; i < firstStack; i++) offset += lines[i]!.length + 1;
-	const preamble = body.slice(0, offset);
+	const preamble = body.slice(0, firstStackOffset);
 
 	const stacks: Stack[] = [];
 	let stack: Stack | null = null;
 	let sink: string[] = [];
 
-	for (let i = firstStack; i < end; i++) {
+	for (let i = firstStack; i < lines.length; i++) {
 		const line = lines[i]!;
 
 		const h2 = H2_RE.exec(line);

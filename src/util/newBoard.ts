@@ -1,14 +1,11 @@
 // Content of a freshly created board file.
 
-import { serializeSettingsBlock } from '../model/boardSettings';
+import { appendSettingsBlock } from '../model/boardSettings';
 import { serializeFrontmatter, withBoardMarker } from '../model/frontmatter';
 import type { BoardConfig, PropertyDef } from '../model/types';
 import { defaultBoardConfig } from '../model/types';
 import { activeViewOf } from '../model/views';
 
-// The leading blank line separates the settings block from the first stack; it
-// is ordinary preamble, so it round-trips like any other body text.
-//
 // "Done" is created **completing**
 // (stack-completion-and-divider-colors.md §3.2): a stack called Done is what
 // the flag is for, and a card dragged into it on the first day of a board
@@ -28,7 +25,7 @@ export function newBoardConfig(properties: PropertyDef[]): BoardConfig {
 export function newBoardText(config: BoardConfig): string {
 	return serializeFrontmatter(
 		withBoardMarker(null, activeViewOf(config).name),
-		serializeSettingsBlock(config) + NEW_BOARD_BODY,
+		appendSettingsBlock(NEW_BOARD_BODY, config),
 	);
 }
 

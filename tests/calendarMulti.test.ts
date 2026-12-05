@@ -12,7 +12,7 @@ import {
 } from '../src/model/calendar';
 import { formatDate } from '../src/model/dates';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBody } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { occurrenceAccent } from '../src/view/calendarAccent';
 import { boardHead } from './boardFile';
@@ -35,7 +35,7 @@ const FM = boardHead({
 const board = (...cards: string[]): Board =>
 	parseBoard([FM, '', '## To do', '', ...cards, ''].join('\n'));
 
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 
 /** The properties behind a placement, in the order the view reads them. */
 const names = (occurrence: Occurrence): string[] =>

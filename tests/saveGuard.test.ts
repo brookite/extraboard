@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseBoard } from '../src/model/parse';
+import { serializeBoard } from '../src/model/serialize';
 import * as ops from '../src/model/ops';
 import { boardSaveNeeded, PluginSaveRequests, SaveQueue } from '../src/view/saveGuard';
 import { boardHead } from './boardFile';
@@ -19,6 +20,12 @@ describe('boardSaveNeeded', () => {
 		const crlfText = ORIGINAL_TEXT.replace(/\n/g, '\r\n');
 
 		expect(await boardSaveNeeded(board, async () => crlfText)).toBe(false);
+	});
+
+	it('does not rewrite a board just to move its settings block', async () => {
+		const migrated = parseBoard(serializeBoard(parseBoard(ORIGINAL_TEXT)));
+
+		expect(await boardSaveNeeded(migrated, async () => ORIGINAL_TEXT)).toBe(false);
 	});
 
 	it('writes when card content changed', async () => {

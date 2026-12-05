@@ -11,7 +11,7 @@ import {
 } from '../src/model/archive';
 import * as ops from '../src/model/ops';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBoard, serializeBody } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
 
@@ -46,7 +46,7 @@ const WITH_ARCHIVE = [
 ].join('\n');
 
 const board = (text = BOARD): Board => parseBoard(text);
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 
 describe('archive section: format', () => {
 	it('captures the section as raw text without parsing it', () => {
@@ -57,7 +57,36 @@ describe('archive section: format', () => {
 	});
 
 	it('re-emits an untouched archive byte for byte', () => {
-		expect(serializeBoard(parseBoard(WITH_ARCHIVE))).toBe(WITH_ARCHIVE);
+		const board = parseBoard(WITH_ARCHIVE);
+		expect(serializeBody(board)).toBe(WITH_ARCHIVE.slice(FM.length + 1));
+		expect(parseBoard(serializeBoard(board)).archive).toEqual(board.archive);
+	});
+
+	it('keeps archive text intact when migrating a large board and reads its footer', () => {
+		const archive = '\n- [x] Old card %%from|Done%%\n'.repeat(16_000) +
+			'\n```text\nsettings example\n```\n\n';
+		const settings = boardHead({ properties: [{ name: 'priority', type: 'integer' }] });
+		const oldFile = `${settings}\n## To do\n- Live card @{priority|1}\n\n## Archive %%archive%%\n${archive}`;
+		const oldBoard = parseBoard(oldFile);
+		const newFile = serializeBoard(oldBoard);
+		const reopened = parseBoard(newFile);
+
+		expect(newFile).toContain(archive + '\n```extraboard-settings\n');
+		expect(reopened.archive?.body).toBe(archive);
+		expect(reopened.stacks).toEqual(oldBoard.stacks);
+		expect(reopened.config).toEqual(oldBoard.config);
+		expect(serializeBoard(reopened)).toBe(newFile);
+	});
+
+	it('keeps a legacy archive ending with a settings example verbatim', () => {
+		const archive = '\n```extraboard-settings\n{"showCardCheckbox":true}\n```\n';
+		const legacy = `${FM}\n## Archive %%archive%%\n${archive}`;
+		const oldBoard = parseBoard(legacy);
+		const reopened = parseBoard(serializeBoard(oldBoard));
+
+		expect(oldBoard.config.showCardCheckbox).toBeUndefined();
+		expect(reopened.config).toEqual(oldBoard.config);
+		expect(reopened.archive?.body).toBe(archive);
 	});
 
 	it('never interprets what is inside it', () => {
@@ -77,7 +106,7 @@ describe('archive section: format', () => {
 		const b = parseBoard(broken);
 		expect(b.stacks).toHaveLength(1);
 		expect(b.archive?.heading).toBe('Old stuff');
-		expect(serializeBoard(b)).toBe(broken);
+		expect(serializeBody(b)).toBe(broken.slice(FM.length + 1));
 	});
 
 	it('is recognized by its marker, whatever the heading says and wherever it sits', () => {
@@ -85,7 +114,7 @@ describe('archive section: format', () => {
 		const b = parseBoard(first);
 		expect(b.stacks).toHaveLength(0);
 		expect(b.archive?.heading).toBe('Архив');
-		expect(serializeBoard(b)).toBe(first);
+		expect(serializeBody(b)).toBe(first.slice(FM.length + 1));
 	});
 
 	it('takes everything after its heading, including further H2 lines', () => {

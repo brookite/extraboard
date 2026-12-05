@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import * as ops from '../src/model/ops';
 import { parseBoard } from '../src/model/parse';
 import { stackRuns } from '../src/model/sections';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBody, serializeBoard } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
 
@@ -84,7 +84,7 @@ describe('moveGroup', () => {
 		expect(a?.kind === 'divider' && a.divider).toMatchObject({ color: 'red', collapsed: true });
 		// And back in front of B.
 		const back = intact(ops.moveGroup(next, { stack: 0, item: 3 }, 0, 1));
-		expect(serializeBoard(back)).toBe(BOARD);
+		expect(serializeBody(back)).toBe(BOARD.slice(FM.length + 1));
 	});
 
 	it('moves a group to another stack, completing its cards there', () => {

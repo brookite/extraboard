@@ -1,7 +1,7 @@
 // Board -> Markdown. Canonical and round-trip stable.
 // Spec: docs/specs/markdown-format.md §4, §6. Pure; no `obsidian`.
 
-import { serializeSettingsBlock } from './boardSettings';
+import { appendSettingsBlock } from './boardSettings';
 import { serializeChecklist } from './checklist';
 import { serializeFrontmatter, withBoardMarker } from './frontmatter';
 import { withMarkers } from './markers';
@@ -90,22 +90,20 @@ export function serializeBody(board: Board): string {
 	for (const stack of board.stacks) {
 		regionLines.push(...serializeStack(stack, board.config));
 	}
-	// The archive is re-emitted exactly as it was read: its cards are text here,
-	// so an archive nobody opened survives a round trip byte for byte
-	// (archive.md §4).
-	if (board.archive) {
-		regionLines.push(archiveHeadingLine(board.archive.heading), ...board.archive.body.split('\n'));
-	}
-	return board.preamble + regionLines.join('\n');
+	const body = board.preamble + regionLines.join('\n');
+	if (!board.archive) return body;
+
+	const stackSeparator = regionLines.length ? '\n' : '';
+	return body + stackSeparator + archiveHeadingLine(board.archive.heading) + '\n' + board.archive.body;
 }
 
 /**
  * Serialize a full Board to board-file text: the frontmatter (marker
- * guaranteed, foreign keys verbatim), the settings block, then the body.
+ * guaranteed, foreign keys verbatim), the body, then the settings block.
  */
 export function serializeBoard(board: Board): string {
 	return serializeFrontmatter(
 		withBoardMarker(board.frontmatter, activeViewOf(board.config).name),
-		serializeSettingsBlock(board.config) + serializeBody(board),
+		appendSettingsBlock(serializeBody(board), board.config),
 	);
 }

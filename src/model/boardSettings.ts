@@ -1,5 +1,4 @@
-// Board configuration <-> the `extraboard-settings` JSON code block that opens
-// a board file, directly under the frontmatter.
+// Board configuration <-> the `extraboard-settings` JSON code block.
 // Spec: docs/specs/markdown-format.md §2. Pure; no `obsidian` imports.
 
 import {
@@ -396,32 +395,64 @@ export function configToPlain(config: BoardConfig): Record<string, unknown> {
 const FENCE_OPEN = new RegExp('^`{3}' + SETTINGS_LANG + '[ \\t]*$');
 const FENCE_CLOSE = /^`{3}[ \t]*$/;
 
+interface SettingsBlock {
+	json: string;
+	rest: string;
+}
+
 /**
- * Split the settings block off the front of the body. The block has to be the
- * body's first content (blank lines above it are allowed but not preserved);
- * an unterminated fence is not a block at all, and the text stays body.
+ * The legacy block must start at the first nonblank line. Check that line
+ * before looking for a closing fence.
  */
-export function splitSettingsBlock(body: string): { json: string; rest: string } | null {
-	const lines = body.split('\n');
-	let open = 0;
-	while (open < lines.length && lines[open]!.trim() === '') open++;
-	if (open >= lines.length || !FENCE_OPEN.test(lines[open]!)) return null;
-	for (let i = open + 1; i < lines.length; i++) {
-		if (!FENCE_CLOSE.test(lines[i]!)) continue;
-		return {
-			json: lines.slice(open + 1, i).join('\n'),
-			rest: lines.slice(i + 1).join('\n'),
-		};
+function splitLeadingSettings(body: string): SettingsBlock | null {
+	let start = 0;
+	while (start < body.length) {
+		const open = start;
+		const end = body.indexOf('\n', start);
+		if (end === -1) return null;
+		const line = body.slice(start, end);
+		start = end + 1;
+		if (line.trim() === '') continue;
+		if (!FENCE_OPEN.test(line)) return null;
+
+		const jsonStart = start;
+		while (start < body.length) {
+			const newline = body.indexOf('\n', start);
+			const lineEnd = newline === -1 ? body.length : newline;
+			if (FENCE_CLOSE.test(body.slice(start, lineEnd))) {
+				const after = body.slice(lineEnd + 1);
+				// A footer after an all-blank body is also the first block.
+				const rest = open > 0 && after.trim() === '' ? body.slice(0, open - 1) : after;
+				return { json: body.slice(jsonStart, start), rest };
+			}
+			start = lineEnd + 1;
+		}
 	}
 	return null;
 }
 
-/**
- * Read the leading settings block and return it with the body below it. A block
- * that is absent or holds invalid JSON yields the default configuration; either
- * way the block itself never reaches the body, so the next save replaces it
- * with a canonical one instead of leaving two.
- */
+/** Find the final fenced block by walking back from its closing line. */
+function splitTrailingSettings(body: string): SettingsBlock | null {
+	const end = body.trimEnd().length;
+	if (end < 3 || body.slice(end - 3, end) !== '```') return null;
+	const close = body.lastIndexOf('\n', end - 3) + 1;
+	if (body.slice(close, end) !== '```' || close < 2) return null;
+
+	// Search only as far as the preceding fence. In generated files the
+	// intervening text is a single JSON line, regardless of archive size.
+	const separator = body.lastIndexOf('\n```', close - 2);
+	if (separator === -1) return null;
+	const openEnd = body.indexOf('\n', separator + 1);
+	if (!FENCE_OPEN.test(body.slice(separator + 1, openEnd))) return null;
+	return { json: body.slice(openEnd + 1, close), rest: body.slice(0, separator) };
+}
+
+export function splitSettingsBlock(body: string): SettingsBlock | null {
+	// A legacy block takes precedence so archive text in old files stays intact.
+	return splitLeadingSettings(body) ?? splitTrailingSettings(body);
+}
+
+/** Read the board configuration and remove its fence before parsing the body. */
 export function parseBoardSettings(body: string): { config: BoardConfig; body: string } {
 	const split = splitSettingsBlock(body);
 	if (!split) return { config: defaultBoardConfig(), body };
@@ -438,4 +469,10 @@ export function parseBoardSettings(body: string): { config: BoardConfig; body: s
 export function serializeSettingsBlock(config: BoardConfig): string {
 	const json = JSON.stringify(configToPlain(config));
 	return '```' + SETTINGS_LANG + '\n' + json + '\n```\n';
+}
+
+export function appendSettingsBlock(body: string, config: BoardConfig): string {
+	// The added newline belongs to the fence. Keeping it separate preserves
+	// exactly how many newlines the body already ends with.
+	return (body ? body + '\n' : '') + serializeSettingsBlock(config);
 }

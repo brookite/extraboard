@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBoard, serializeBody } from '../src/model/serialize';
 import * as ops from '../src/model/ops';
 import type { Board, Card } from '../src/model/types';
 import { boardHead } from './boardFile';
@@ -31,7 +31,7 @@ const BOARD = [
 ].join('\n');
 
 const board = (): Board => parseBoard(BOARD);
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 const cardAt = (b: Board, stack: number, item: number): Card => {
 	const entry = b.stacks[stack]?.items[item];
 	if (entry?.kind !== 'card') throw new Error('not a card');
@@ -40,7 +40,7 @@ const cardAt = (b: Board, stack: number, item: number): Card => {
 
 describe('markers: format', () => {
 	it('parses the fixture back to itself', () => {
-		expect(serializeBoard(board())).toBe(BOARD);
+		expect(serializeBody(board())).toBe(BOARD.slice(FM.length + 1));
 	});
 
 	it('reads the completion flag and the divider color', () => {
@@ -66,7 +66,7 @@ describe('markers: format', () => {
 		const b = parseBoard(text);
 		const entry = b.stacks[0]!.items[0];
 		expect(entry?.kind === 'divider' && entry.divider.color).toBe('hsl(30 100% 50%)');
-		expect(serializeBoard(b)).toBe(text);
+		expect(serializeBody(b)).toBe(text.slice(FM.length + 1));
 	});
 
 	it('leaves a marker on the wrong heading as ordinary text', () => {
@@ -76,12 +76,12 @@ describe('markers: format', () => {
 		expect(b.stacks[0]!.completes).toBe(false);
 		const entry = b.stacks[0]!.items[0];
 		expect(entry?.kind === 'divider' && entry.divider.name).toBe('Group %%completes%%');
-		expect(serializeBoard(b)).toBe(text);
+		expect(serializeBody(b)).toBe(text.slice(FM.length + 1));
 	});
 
 	it('keeps the unnamed divider grammar untouched', () => {
 		const text = [FM, '## S', '', '--- %%collapsed%%', '', '- Card', ''].join('\n');
-		expect(serializeBoard(parseBoard(text))).toBe(text);
+		expect(serializeBody(parseBoard(text))).toBe(text.slice(FM.length + 1));
 	});
 
 	it('is idempotent and a fixed point with both markers present', () => {
@@ -236,7 +236,7 @@ describe('stack accent (§6)', () => {
 		const text = [FM, '## S %%accent|hsl(30 100\\% 50\\%)%%', '', '- Card', ''].join('\n');
 		const b = parseBoard(text);
 		expect(b.stacks[0]!.accent).toBe('hsl(30 100% 50%)');
-		expect(serializeBoard(b)).toBe(text);
+		expect(serializeBody(b)).toBe(text.slice(FM.length + 1));
 	});
 
 	it('is ordinary text on a divider heading', () => {
@@ -244,7 +244,7 @@ describe('stack accent (§6)', () => {
 		const b = parseBoard(text);
 		const entry = b.stacks[0]!.items[0];
 		expect(entry?.kind === 'divider' && entry.divider.name).toBe('Group %%accent|#fff%%');
-		expect(serializeBoard(b)).toBe(text);
+		expect(serializeBody(b)).toBe(text.slice(FM.length + 1));
 	});
 
 	it('sets and clears the accent without touching a card', () => {

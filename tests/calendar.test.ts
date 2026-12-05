@@ -27,7 +27,7 @@ import {
 	type Occurrence,
 } from '../src/model/calendar';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBody } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
 
@@ -43,7 +43,7 @@ const FM = boardHead({
 const board = (...cards: string[]): Board =>
 	parseBoard([FM, '', '## To do', '', ...cards, ''].join('\n'));
 
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 
 describe('dates: parsing (§1.1)', () => {
 	it('reads a plain date and a date with a time', () => {

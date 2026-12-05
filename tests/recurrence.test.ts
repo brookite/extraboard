@@ -13,7 +13,7 @@ import {
 import { formatDate, parseDate, type CalDate } from '../src/model/dates';
 import { placeCards, moveOccurrence, setCardDay } from '../src/model/calendar';
 import { parseBoard } from '../src/model/parse';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBody } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
 
@@ -265,7 +265,7 @@ const FM = boardHead({
 
 const board = (...cards: string[]): Board =>
 	parseBoard([FM, '', '## To do', '', ...cards, ''].join('\n'));
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 const july = { from: d('2026-07-01'), to: d('2026-07-31') };
 
 describe('recurrence: on the calendar (§3)', () => {

@@ -161,6 +161,23 @@ describe('full file: frontmatter + settings block + body round-trip', () => {
 		expect(serializeBoard(parseBoard(crlf))).not.toContain('\r');
 	});
 
+	it('reads a multiline settings footer with trailing whitespace', () => {
+		const text = '---\nextraboard: true\n---\n## Inbox\n- Card\n\n' +
+			'```extraboard-settings\n{\n  "version": 1,\n  "showCardCheckbox": true\n}\n```  \n\n';
+		const board = parseBoard(text);
+
+		expect(board.config.showCardCheckbox).toBe(true);
+		expect(serializeBody(board)).toBe('## Inbox\n- Card\n');
+	});
+
+	it('preserves a blank-only body before the settings footer', () => {
+		const board = parseBoard('---\nextraboard: true\n---\n\n  \n');
+		const text = serializeBoard(board);
+
+		expect(parseBoard(text).preamble).toBe(board.preamble);
+		expect(serializeBoard(parseBoard(text))).toBe(text);
+	});
+
 	it('writes settings as compact JSON without escaping Unicode', () => {
 		const config: BoardConfig = {
 			...bodyConfig,
@@ -180,7 +197,8 @@ describe('a freshly created board file', () => {
 	const text = newBoardText(newBoardConfig([{ name: 'priority', type: 'integer' }]));
 
 	it('carries the marker and a settings block, and is a fixed point', () => {
-		expect(text.startsWith('---\nextraboard: "Board"\n---\n```extraboard-settings\n')).toBe(true);
+		expect(text).toMatch(/^---\nextraboard: "Board"\n---\n\n## To do\n/);
+		expect(text).toMatch(/\n```extraboard-settings\n[^\n]+\n```\n$/);
 		expect(serializeBoard(parseBoard(text))).toBe(text);
 	});
 

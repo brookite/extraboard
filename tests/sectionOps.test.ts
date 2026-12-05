@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 import * as ops from '../src/model/ops';
 import { parseBoard } from '../src/model/parse';
 import { sectionOf, sectionOrder, sectionsOf } from '../src/model/sections';
-import { serializeBoard } from '../src/model/serialize';
+import { serializeBoard, serializeBody } from '../src/model/serialize';
 import type { Board } from '../src/model/types';
 import { boardHead } from './boardFile';
 
@@ -65,7 +65,7 @@ const anonBoard = (): Board =>
 			['---', '', '- Anon card', '', '### Review', '', '- R2', ''].join('\n'),
 		),
 	);
-const body = (b: Board): string => serializeBoard(b).slice(FM.length + 1);
+const body = (b: Board): string => serializeBody(b);
 
 /** The file survives the edit: parse ∘ serialize is the identity on the tree. */
 function intact(b: Board): Board {
